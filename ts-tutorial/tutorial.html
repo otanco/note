@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agents From Scratch 入門チュートリアル</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #243047;
+  --muted: #66728a;
+  --accent: #3564d8;
+  --line: #dfe5ef;
+  --paper: #ffffff;
+  --soft: #f5f7fb;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--soft);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  line-height: 1.85;
+}
+header, main, footer { max-width: 1080px; margin: 0 auto; }
+header { padding: 42px 28px 20px; }
+h1 { font-size: 2rem; line-height: 1.35; margin: 0 0 10px; }
+header p { color: var(--muted); margin: 0; }
+nav {
+  margin: 0 28px 24px;
+  padding: 16px 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+nav strong { display: block; margin-bottom: 8px; }
+nav a { color: var(--accent); margin-right: 16px; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+main { padding: 0 28px 36px; }
+section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 26px 30px;
+  margin: 0 0 22px;
+}
+section h1 { font-size: 1.55rem; border-bottom: 2px solid var(--accent); padding-bottom: 10px; }
+h2 { font-size: 1.2rem; margin-top: 1.8em; }
+h3 { font-size: 1.05rem; margin-top: 1.5em; }
+a { color: var(--accent); }
+code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.92em;
+  background: #eef2f8;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+pre {
+  background: #202938;
+  color: #f4f7fb;
+  padding: 16px 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.6;
+}
+pre code { background: transparent; color: inherit; padding: 0; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+th { background: #eef2f8; }
+blockquote { border-left: 4px solid var(--accent); margin-left: 0; padding-left: 16px; color: var(--muted); }
+footer { padding: 0 28px 30px; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 640px) {
+  header, main, footer { padding-left: 16px; padding-right: 16px; }
+  nav { margin-left: 16px; margin-right: 16px; }
+  section { padding: 20px 18px; }
+  nav a { display: inline-block; margin: 4px 12px 4px 0; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>AI Agents From Scratch 入門チュートリアル</h1>
+<p>C言語は読めるがTypeScriptは初心者、という方向け。TypeScript・実行環境・AIエージェントの概念を順番に学べます。</p>
+</header>
+<nav>
+<strong>目次</strong>
+<a href="#start">準備と実行</a>
+<a href="#typescript">TypeScript基礎</a>
+<a href="#environment">Node.jsとライブラリ</a>
+<a href="#concepts">AIエージェントの概念</a>
+<a href="#first-example">最初の例</a>
+<a href="#learning-path">学習の進め方</a>
+</nav>
+<main>
+<section id="start">
+<h1>00. このチュートリアルについて</h1>
+<h2>何を学ぶプロジェクトか</h2>
+<p>このプロジェクトは、<strong>AIエージェントをフレームワークなしで一つずつ作る</strong>ための教材です。</p>
+<p>AIエージェントの基本形は次のとおりです。</p>
+<pre><code class="language-text">AIエージェント = LLM + システムプロンプト + ツール + メモリ + 考え方のパターン
+</code></pre>
+<p>最初はローカルのAIモデルを1回呼び、最後にツールやメモリを持つエージェントまで進みます。</p>
+<h2>前提知識</h2>
+<ul>
+<li>C言語の基本的な読み書きができること</li>
+<li>TypeScriptは初心者でよい（この資料で最低限を説明します）</li>
+<li>Node.js 20以上を推奨</li>
+<li>メモリは8GB以上、16GB以上あると安心</li>
+</ul>
+<h2>準備</h2>
+<p>プロジェクトのルートで次を実行します。</p>
+<pre><code class="language-bash">npm ci
+npm run typecheck
+</code></pre>
+<ul>
+<li><code>npm ci</code>: <code>package-lock.json</code> に従って依存パッケージを入れる</li>
+<li><code>npm run typecheck</code>: TypeScriptの型エラーを検査する</li>
+</ul>
+<h2>最初のモデルを取得する</h2>
+<p><code>01_intro</code> には <code>models/Qwen3-1.7B-Q8_0.gguf</code> が必要です。</p>
+<pre><code class="language-bash">mkdir -p models
+npx node-llama-cpp pull --dir ./models \
+  hf:Qwen/Qwen3-1.7B-GGUF:Q8_0 \
+  --filename Qwen3-1.7B-Q8_0.gguf
+</code></pre>
+<p>モデルは数GBあります。取得に時間がかかる場合があります。</p>
+<h2>最初の例を実行する</h2>
+<pre><code class="language-bash">npx tsx examples/01_intro/intro.ts
+</code></pre>
+<p>TypeScriptをコンパイルしてから実行するのではなく、<code>tsx</code> が直接実行します。</p>
+<h2>外部APIを使う例について</h2>
+<p><code>02_openai-intro</code> だけは外部APIを使います。APIキーが必要なため、最初は後回しで構いません。</p>
+<pre><code class="language-bash">cp .env.example .env
+</code></pre>
+<p><code>.env</code> に <code>OPENAI_API_KEY</code> を設定します。<code>.env</code> はGitにコミットしないでください。</p>
+<h2>おすすめの読み方</h2>
+<p>各例には3つの資料があります。</p>
+<ol>
+<li><code>CONCEPT.md</code>: 何のために存在するか</li>
+<li><code>CODE.md</code>: コードの説明</li>
+<li><code>.ts</code>: 実際のコード</li>
+</ol>
+<p>まず <code>CONCEPT.md</code> を読み、次に <code>CODE.md</code> と <code>.ts</code> を照らし合わせ、最後に実行すると理解しやすくなります。</p>
+</section>
+<section id="typescript">
+<h1>01. TypeScriptの最低限（C言語経験者向け）</h1>
+<p>この章は <strong>TypeScriptだけ</strong>に絞ります。JavaScriptの基礎は扱いません。</p>
+<h2>1. TypeScriptとは</h2>
+<p>TypeScriptは、コードに<strong>型</strong>を書ける言語です。</p>
+<pre><code class="language-ts">const age: number = 20;
+const name: string = &quot;Alex&quot;;
+</code></pre>
+<p>C言語に近い感覚で読むと、次のようになります。</p>
+<table>
+<thead>
+<tr>
+<th>C言語</th>
+<th>TypeScript</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int age = 20;</code></td>
+<td><code>const age: number = 20;</code></td>
+</tr>
+<tr>
+<td><code>char *name</code></td>
+<td><code>const name: string = "Alex";</code></td>
+</tr>
+<tr>
+<td><code>int add(int a, int b)</code></td>
+<td><code>function add(a: number, b: number): number</code></td>
+</tr>
+</tbody>
+</table>
+<p>型は「この値はどの種類か」をコンパイル時に検査するためのものです。実行時に型検査が行われるわけではありません。</p>
+<h2>2. 変数: <code>const</code> と <code>let</code></h2>
+<pre><code class="language-ts">const count: number = 1;
+let message: string = &quot;hello&quot;;
+
+message = &quot;hello world&quot;; // OK
+// count = 2;            // constなので再代入できない
+</code></pre>
+<p>原則として <code>const</code> を先に考え、再代入が必要な場合だけ <code>let</code> を使います。</p>
+<h2>3. 関数</h2>
+<pre><code class="language-ts">function add(a: number, b: number): number {
+  return a + b;
+}
+</code></pre>
+<ul>
+<li><code>a: number</code>, <code>b: number</code>: 引数の型</li>
+<li><code>: number</code>: 戻り値の型</li>
+<li><code>return</code>: 値を返す</li>
+</ul>
+<p>短い関数はアロー関数でも書けます。</p>
+<pre><code class="language-ts">const add = (a: number, b: number): number =&gt; a + b;
+</code></pre>
+<h2>4. オブジェクトと配列</h2>
+<p>C言語の構造体に近いのがオブジェクトです。</p>
+<pre><code class="language-ts">type User = {
+  name: string;
+  age: number;
+};
+
+const user: User = { name: &quot;Alex&quot;, age: 20 };
+console.log(user.name);
+</code></pre>
+<p>配列は次のように書きます。</p>
+<pre><code class="language-ts">const numbers: number[] = [1, 2, 3];
+
+for (const number of numbers) {
+  console.log(number);
+}
+</code></pre>
+<h2>5. モジュール: <code>import</code> と <code>export</code></h2>
+<p>コードをファイルに分ける仕組みです。</p>
+<pre><code class="language-ts">import { getLlama } from &quot;node-llama-cpp&quot;;
+import path from &quot;path&quot;;
+import type { Plan } from &quot;../../helper/json-parser.ts&quot;;
+</code></pre>
+<ul>
+<li><code>import { ... }</code>: 名前付きのエクスポートを取り込む</li>
+<li><code>import path from ...</code>: デフォルトのエクスポートを取り込む</li>
+<li><code>import type</code>: 型だけを取り込み、実行コードには残さない</li>
+</ul>
+<p>このプロジェクトではローカルファイルの import に <code>.ts</code> を付ける場合があります。</p>
+<h2>6. 非同期処理: <code>async</code> / <code>await</code></h2>
+<p>AIモデルの読み込みやAPI通信は時間がかかります。そこで非同期処理を使います。</p>
+<pre><code class="language-ts">async function loadModel(): Promise&lt;string&gt; {
+  const result: string = await readModel();
+  return result;
+}
+</code></pre>
+<ul>
+<li><code>async</code>: 非同期関数であることを示す</li>
+<li><code>Promise&lt;string&gt;</code>: 将来 <code>string</code> が得られることを示す型</li>
+<li><code>await</code>: 結果が返るまで待つ</li>
+</ul>
+<p>C言語の同期関数と比べると、「完了を待つ場所」を <code>await</code> で明示する、という感覚です。</p>
+<p>このプロジェクトの例では、ファイルの先頭で <code>await</code> を使う <strong>トップレベル await</strong> もあります。</p>
+<h2>7. エラー処理</h2>
+<pre><code class="language-ts">try {
+  await riskyOperation();
+} catch (error) {
+  if (error instanceof Error) {
+    console.error(error.message);
+  }
+}
+</code></pre>
+<p>C言語のエラーコード返却に近い考え方で、失敗を <code>try</code> / <code>catch</code> でまとめて扱います。</p>
+<h2>まず覚える5つ</h2>
+<ol>
+<li><code>: number</code>、<code>: string</code> などの型</li>
+<li><code>const</code> と <code>let</code></li>
+<li>オブジェクトと配列</li>
+<li><code>import</code> / <code>export</code></li>
+<li><code>async</code> / <code>await</code> / <code>Promise</code></li>
+</ol>
+<p>この5つが読めれば、まずはプロジェクトのコードを追えます。</p>
+</section>
+<section id="environment">
+<h1>02. Node.jsと使用ライブラリ</h1>
+<h2>実行環境</h2>
+<table>
+<thead>
+<tr>
+<th>ツール</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node.js</td>
+<td>TypeScriptで書いたプログラムを動かす実行環境</td>
+</tr>
+<tr>
+<td>npm</td>
+<td>パッケージをインストールするツール</td>
+</tr>
+<tr>
+<td><code>tsx</code></td>
+<td>TypeScriptファイルを直接実行する</td>
+</tr>
+<tr>
+<td><code>tsc</code></td>
+<td>型チェックを行う（このプロジェクトでは出力ファイルを作らない）</td>
+</tr>
+</tbody>
+</table>
+<p>Bunは使いません。インストールも不要です。</p>
+<h2>主なライブラリ</h2>
+<table>
+<thead>
+<tr>
+<th>ライブラリ</th>
+<th>役割</th>
+<th>使う例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node-llama-cpp</code></td>
+<td>ローカルAIモデルを動かす</td>
+<td>01、03以降の多く</td>
+</tr>
+<tr>
+<td><code>dotenv</code></td>
+<td><code>.env</code> から環境変数を読む</td>
+<td>02</td>
+</tr>
+<tr>
+<td><code>openai</code></td>
+<td>外部APIを呼ぶ</td>
+<td>02</td>
+</tr>
+</tbody>
+</table>
+<p>Node.jsに標準で備わっている <code>path</code>、<code>url</code>、<code>fs</code>、<code>crypto</code> なども使います。これらは別途インストールしません。</p>
+<h2><code>node-llama-cpp</code> とは</h2>
+<p><code>node-llama-cpp</code> は、TypeScriptから <strong>llama.cpp</strong> を使うためのライブラリです。</p>
+<pre><code class="language-text">TypeScript
+    ↓
+node-llama-cpp
+    ↓
+llama.cpp
+    ↓
+GGUFモデルファイル
+</code></pre>
+<p>GGUFは、AIモデルを保存するためのファイル形式です。<code>Q8_0</code> などは量子化の設定で、精度とサイズ・メモリ使用量のトレードオフを表します。</p>
+<h2>ディレクトリの役割</h2>
+<table>
+<thead>
+<tr>
+<th>ディレクトリ</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>examples/</code></td>
+<td>各学習例</td>
+</tr>
+<tr>
+<td><code>helper/</code></td>
+<td>共通の補助コード</td>
+</tr>
+<tr>
+<td><code>models/</code></td>
+<td>ダウンロードしたGGUFモデル</td>
+</tr>
+<tr>
+<td><code>logs/</code></td>
+<td>デバッグ出力</td>
+</tr>
+</tbody>
+</table>
+<h2>よく使うコマンド</h2>
+<pre><code class="language-bash">npm ci                         # 依存パッケージを入れる
+npm run typecheck              # 型チェック
+npx tsx examples/01_intro/intro.ts  # 例を実行
+</code></pre>
+<p><code>package.json</code> にスクリプトや依存関係が書かれています。<code>package-lock.json</code> はインストールするバージョンを固定するためのファイルです。</p>
+</section>
+<section id="concepts">
+<h1>03. AIエージェントの概念</h1>
+<h2>LLMは「次のトークンを予測する仕組み」です</h2>
+<p>LLMにプロンプトを渡すと、トークンを一つずつ生成します。</p>
+<pre><code class="language-text">プロンプト → トークン1 → トークン2 → トークン3 → ...
+</code></pre>
+<ul>
+<li><strong>トークン</strong>: 単語や記号を細かく分けた単位</li>
+<li><strong>コンテキスト</strong>: モデルが今回の回答を作るために使える会話の範囲</li>
+<li><strong>システムプロンプト</strong>: モデルの役割や振る舞いを指定する指示</li>
+<li><strong>temperature</strong>: 回答の多様性を調整する設定</li>
+<li><strong>ストリーミング</strong>: 生成された途中から順に表示する仕組み</li>
+</ul>
+<h2>ローカルモデルと外部API</h2>
+<ul>
+<li>ローカルモデル: 自分のPCで動かす。プライバシーとコストの面で有利</li>
+<li>外部API: クラウドのモデルを呼ぶ。APIキーと通信が必要</li>
+</ul>
+<p>ローカルモデルでも、モデルファイルのサイズやメモリ量に注意します。</p>
+<h2>エージェントに必要な部品</h2>
+<pre><code class="language-text">AIエージェント = LLM + システムプロンプト + ツール + メモリ + 考え方のパターン
+</code></pre>
+<h3>ツール（関数呼び出し）</h3>
+<p>LLMだけで計算やファイル操作を確実に行うのは難しい場合があります。そこで、プログラム側が用意した関数を呼びます。</p>
+<pre><code class="language-text">LLMが「この関数を呼びたい」と判断
+      ↓
+TypeScript側が関数を実行
+      ↓
+結果をLLMに返す
+</code></pre>
+<p>関数の引数はJSONスキーマなどで定義します。</p>
+<h3>メモリ</h3>
+<ul>
+<li>コンテキスト: 今の会話を保持する一時的な領域</li>
+<li>永続メモリ: プログラム終了後も保存する情報</li>
+</ul>
+<p><code>08_simple-agent-with-memory</code> では、JSONファイルに情報を保存します。</p>
+<h3>ReAct</h3>
+<p>ReActは <strong>Reasoning（考える）→ Acting（行動する）→ Observation（結果を見る）</strong> の繰り返しです。</p>
+<pre><code class="language-text">Thought: 何をすればよいか考える
+Action: ツールを呼ぶ
+Observation: 結果を確認する
+... 必要なら繰り返す
+Answer: 最終回答を返す
+</code></pre>
+<h2>後半で出てくる考え方</h2>
+<table>
+<thead>
+<tr>
+<th>名前</th>
+<th>簡単な意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AoT</td>
+<td>小さな計画に分けて実行する</td>
+</tr>
+<tr>
+<td>Tree of Thought</td>
+<td>複数の考え方の枝を試し、よい枝を選ぶ</td>
+</tr>
+<tr>
+<td>Graph of Thought</td>
+<td>複数の結果をまとめて一つの答えにする</td>
+</tr>
+<tr>
+<td>Chain of Thought</td>
+<td>手順を段階に分けて判断する</td>
+</tr>
+<tr>
+<td>Embeddingsによるツール選択</td>
+<td>テキストの意味の近さで使うツールを絞る</td>
+</tr>
+</tbody>
+</table>
+<h2>理解すべきポイント</h2>
+<ol>
+<li>LLMは魔法ではなく、入力から次のトークンを生成する</li>
+<li>ツールは「LLMの判断」と「プログラムの実行」を橋渡しする</li>
+<li>メモリはコンテキストと永続保存を分けて考える</li>
+<li>ReActは「考えて、行動して、結果を確認する」ループ</li>
+</ol>
+</section>
+<section id="first-example">
+<h1>04. 最初の例 <code>01_intro</code> を読む</h1>
+<p>ソースは <a href="../examples/01_intro/intro.ts">../examples/01_intro/intro.ts</a> です。</p>
+<h2>全体の流れ</h2>
+<pre><code class="language-text">型付きコード
+    ↓
+node-llama-cpp
+    ↓
+llama.cpp
+    ↓
+ローカルのGGUFモデル
+</code></pre>
+<p>この例は、モデルを読み込んで「<code>do you know node-llama-cpp</code>」と尋ねるだけの、シンプルなプログラムです。</p>
+<h2>1. ライブラリを読み込む</h2>
+<pre><code class="language-ts">import { getLlama, LlamaChatSession } from &quot;node-llama-cpp&quot;;
+import { fileURLToPath } from &quot;url&quot;;
+import path from &quot;path&quot;;
+</code></pre>
+<ul>
+<li><code>getLlama</code>: llama.cppの実行環境を作る</li>
+<li><code>LlamaChatSession</code>: 会話を管理する</li>
+<li><code>path</code>, <code>url</code>: ファイルパスを扱うNode.js標準の機能</li>
+</ul>
+<h2>2. 今のファイルの位置を求める</h2>
+<pre><code class="language-ts">const __dirname = path.dirname(fileURLToPath(import.meta.url));
+</code></pre>
+<p>モデルファイルを「このファイルからの相対パス」で探すために使います。</p>
+<h2>3. 実行環境を作る</h2>
+<pre><code class="language-ts">const llama = await getLlama();
+</code></pre>
+<p><code>await</code> は、準備が完了するまで待つ意味です。</p>
+<h2>4. モデルを読み込む</h2>
+<pre><code class="language-ts">const model = await llama.loadModel({
+  modelPath: path.join(
+    __dirname,
+    &quot;..&quot;,
+    &quot;..&quot;,
+    &quot;models&quot;,
+    &quot;Qwen3-1.7B-Q8_0.gguf&quot;
+  )
+});
+</code></pre>
+<p><code>models/Qwen3-1.7B-Q8_0.gguf</code> を読み込みます。ファイルがないとここでエラーになります。</p>
+<h2>5. 会話の作業領域を作る</h2>
+<pre><code class="language-ts">const context = await model.createContext();
+const session = new LlamaChatSession({
+  contextSequence: context.getSequence(),
+});
+</code></pre>
+<ul>
+<li><code>context</code>: モデルが作業に使う領域</li>
+<li><code>session</code>: プロンプトと回答の会話履歴を管理する</li>
+</ul>
+<h2>6. 質問して回答を受け取る</h2>
+<pre><code class="language-ts">const prompt = `do you know node-llama-cpp`;
+const a1 = await session.prompt(prompt);
+console.log(&quot;AI: &quot; + a1);
+</code></pre>
+<p><code>session.prompt()</code> が回答を生成するまで待ってから、<code>console.log</code> で表示します。</p>
+<h2>7. 後片付け</h2>
+<pre><code class="language-ts">session.dispose();
+context.dispose();
+model.dispose();
+llama.dispose();
+</code></pre>
+<p>メモリやGPUリソースを解放します。順番は <strong>session → context → model → llama</strong> です。</p>
+<h2>C言語との対応を意識すると</h2>
+<table>
+<thead>
+<tr>
+<th>TypeScript</th>
+<th>考え方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>await getLlama()</code></td>
+<td>初期化処理を待ちながら実行</td>
+</tr>
+<tr>
+<td><code>await llama.loadModel(...)</code></td>
+<td>モデルファイルを読み込む</td>
+</tr>
+<tr>
+<td><code>new LlamaChatSession(...)</code></td>
+<td>会話状態を持つオブジェクトを作る</td>
+</tr>
+<tr>
+<td><code>dispose()</code></td>
+<td>使い終わったリソースを解放する</td>
+</tr>
+</tbody>
+</table>
+<h2>小さな練習</h2>
+<ol>
+<li><code>prompt</code> の文字列を変えて実行する</li>
+<li>モデルファイル名を変えて、どこでエラーになるか確認する</li>
+<li><code>dispose()</code> を呼ぶ意味を自分の言葉で説明する</li>
+</ol>
+<p>まずは「モデルを読み込む → 会話を作る → 質問する → 後片付けする」の流れをつかめれば十分です。</p>
+</section>
+<section id="learning-path">
+<h1>05. 15個の例の学習順</h1>
+<h2>おすすめの進め方</h2>
+<p>最初から全てを理解しようとせず、次の順番で進めると負担が減ります。</p>
+<pre><code class="language-text">01 → 03 → 07 → 09 → 08 → 11 → 後半の応用例
+</code></pre>
+<ul>
+<li>01: ローカルLLMの基本</li>
+<li>03: システムプロンプト</li>
+<li>07: ツール</li>
+<li>09: ReAct</li>
+<li>08: メモリ</li>
+<li>11: エラー処理</li>
+<li>02は外部APIキーが必要なので、後回しでよい</li>
+</ul>
+<h2>各例の理解ポイント</h2>
+<table>
+<thead>
+<tr>
+<th>例</th>
+<th>学ぶこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01 Intro</td>
+<td>ローカルモデルを読み込み、質問する</td>
+</tr>
+<tr>
+<td>02 OpenAI Intro</td>
+<td>外部API、APIキー、temperature、ストリーミング</td>
+</tr>
+<tr>
+<td>03 Translation</td>
+<td>システムプロンプトで振る舞いを指定する</td>
+</tr>
+<tr>
+<td>04 Think</td>
+<td>LLMだけで考える場合の限界</td>
+</tr>
+<tr>
+<td>05 Batch</td>
+<td>複数リクエストをまとめて処理する</td>
+</tr>
+<tr>
+<td>06 Coding</td>
+<td>ストリーミングとトークン予算</td>
+</tr>
+<tr>
+<td>07 Simple Agent</td>
+<td>関数呼び出し（ツール）</td>
+</tr>
+<tr>
+<td>08 Simple Agent with Memory</td>
+<td>JSONファイルによる永続メモリ</td>
+</tr>
+<tr>
+<td>09 ReAct Agent</td>
+<td>考える・行動する・結果を見るループ</td>
+</tr>
+<tr>
+<td>10 AoT Agent</td>
+<td>小さな計画に分けて実行する</td>
+</tr>
+<tr>
+<td>11 Error Handling</td>
+<td>タイムアウト、リトライ、フォールバック</td>
+</tr>
+<tr>
+<td>12 Tree of Thought</td>
+<td>複数の考え方の枝を比較する</td>
+</tr>
+<tr>
+<td>13 Graph of Thought</td>
+<td>複数の出力をまとめて一つの答えにする</td>
+</tr>
+<tr>
+<td>14 Chain of Thought</td>
+<td>段階に分けて判断の根拠を残す</td>
+</tr>
+<tr>
+<td>15 Tool Routing</td>
+<td>Embeddingsで使うツールを絞る</td>
+</tr>
+</tbody>
+</table>
+<h2>各例で必ず確認すること</h2>
+<ol>
+<li><code>CONCEPT.md</code>: 何の問題を解決する例か</li>
+<li><code>CODE.md</code>: どの行が何をしているか</li>
+<li><code>.ts</code>: <code>modelPath</code>、使用するツール、終了条件</li>
+<li>実行結果: 何が入力で、何が出力か</li>
+<li>小さな変更: プロンプトや設定を一つだけ変えて挙動を確認する</li>
+</ol>
+<p>必要なモデルは、各例の <code>modelPath</code> と <a href="../DOWNLOAD.md">../DOWNLOAD.md</a> で確認してください。</p>
+</section>
+</main>
+<footer>単一ファイル版。Markdownの各章をこのHTMLにまとめています。</footer>
+</body>
+</html>
